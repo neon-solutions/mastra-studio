@@ -61,7 +61,11 @@ Upload the installed Mastra Studio build:
 bun run studio:upload
 ```
 
-Run `studio:upload` again after changing the `mastra` package version; the assets come from the installed package.
+Run `studio:upload` again after changing the `mastra` package version or the icons and link preview in `public/`. By default, the preview image uses the public Object Storage URL. To serve it through the Function and set the Open Graph page URL, use the URL printed by `neon deploy`:
+
+```bash
+STUDIO_URL=https://your-studio.example.com bun run studio:upload
+```
 
 Open the Function URL printed by `neon deploy`, then sign in with:
 

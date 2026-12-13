@@ -14,16 +14,27 @@ describe('configureStudioHtml', () => {
       'utf8',
     );
 
-    const configured = configureStudioHtml(template);
+    const configured = configureStudioHtml(template, 'https://storage.example', 'https://studio.example/');
 
     expect(configured).not.toContain('%%MASTRA_');
     expect(configured).toContain('<base href="/" />');
     expect(configured).toContain("window.MASTRA_AUTO_DETECT_URL = 'true'");
     expect(configured).toContain("window.MASTRA_API_PREFIX = '/api'");
+    expect(configured.match(/<title>.*?<\/title>/g)).toEqual(['<title>Mastra Studio on Neon</title>']);
+    expect(configured.match(/<link rel="icon".*?>/g)).toEqual([
+      '<link rel="icon" type="image/svg+xml" href="/studio-icon.svg" />',
+    ]);
+    expect(configured).toContain('rel="apple-touch-icon"');
+    expect(configured).toContain('property="og:url" content="https://studio.example/"');
+    expect(configured).toContain('property="og:image" content="https://studio.example/studio-share.png"');
+    expect(configured).toContain('name="twitter:image" content="https://studio.example/studio-share.png"');
+
+    const defaultUpload = configureStudioHtml(template, 'https://storage.example');
+    expect(defaultUpload).toContain('https://storage.example/mastra-studio/studio-share.png');
   });
 
   it('fails when a Mastra upgrade adds an unknown placeholder', () => {
-    expect(() => configureStudioHtml('%%MASTRA_NEW_SETTING%%')).toThrow(
+    expect(() => configureStudioHtml('%%MASTRA_NEW_SETTING%%', 'https://studio.example')).toThrow(
       'Unsupported Mastra Studio placeholder: MASTRA_NEW_SETTING',
     );
   });

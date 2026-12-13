@@ -23,7 +23,7 @@ const PLACEHOLDER = /%%([A-Z0-9_]+)%%/g;
 
 export const STUDIO_BUCKET = 'mastra-studio';
 
-export function configureStudioHtml(template: string): string {
+export function configureStudioHtml(template: string, endpoint: string, studioUrl?: string): string {
   const configured = template.replaceAll(PLACEHOLDER, (_placeholder, key: string) => {
     const value = STUDIO_VALUES[key];
     if (value === undefined) {
@@ -36,7 +36,30 @@ export function configureStudioHtml(template: string): string {
     throw new Error('Mastra Studio HTML contains unresolved placeholders');
   }
 
-  return configured;
+  const title = 'Mastra Studio on Neon';
+  const description = 'Chat with a Mastra agent, run tools, and inspect traces in a self-hosted Studio demo powered by Neon Functions and Postgres.';
+  const origin = studioUrl === undefined ? undefined : new URL(studioUrl).origin;
+  const image = origin ? `${origin}/studio-share.png` : publicObjectUrl(endpoint, 'studio-share.png');
+  const page = origin ? `\n    <meta property="og:url" content="${origin}/" />` : '';
+  const alt = 'Mastra Studio on Neon: the calculate tool returns 56 when asked to multiply 7 by 8.';
+
+  return configured
+    .replace('./mastra.svg', '/studio-icon.svg')
+    .replace('<title>Mastra Studio</title>', `<title>${title}</title>
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
+    <meta name="description" content="${description}" />
+    <meta property="og:type" content="website" />${page}
+    <meta property="og:title" content="${title}" />
+    <meta property="og:description" content="${description}" />
+    <meta property="og:image" content="${image}" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="${alt}" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="${title}" />
+    <meta name="twitter:description" content="${description}" />
+    <meta name="twitter:image" content="${image}" />
+    <meta name="twitter:image:alt" content="${alt}" />`);
 }
 
 export type StudioAsset =

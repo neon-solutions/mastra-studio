@@ -5,6 +5,7 @@ import { configureStudioHtml, STUDIO_BUCKET } from '../src/studio-assets';
 import { requireEnv } from '../src/env';
 
 const studioDirectory = join(import.meta.dir, '..', 'node_modules', 'mastra', 'dist', 'studio');
+const publicDirectory = join(import.meta.dir, '..', 'public');
 
 async function listFiles(directory: string): Promise<string[]> {
   const entries = await readdir(directory, { withFileTypes: true });
@@ -24,8 +25,9 @@ function cacheControl(key: string): string {
   return key.startsWith('assets/') ? 'public, max-age=31536000, immutable' : 'public, max-age=3600';
 }
 
+const endpoint = requireEnv('AWS_ENDPOINT_URL_S3');
 const client = new S3Client({
-  endpoint: requireEnv('AWS_ENDPOINT_URL_S3'),
+  endpoint,
   region: requireEnv('AWS_REGION'),
   credentials: {
     accessKeyId: requireEnv('AWS_ACCESS_KEY_ID'),
@@ -35,24 +37,29 @@ const client = new S3Client({
   requestChecksumCalculation: 'WHEN_REQUIRED',
 });
 
-const files = await listFiles(studioDirectory);
-for (const path of files) {
-  const file = Bun.file(path);
-  const key = relative(studioDirectory, path).split('\\').join('/');
-  const body =
-    key === 'index.html'
-      ? new TextEncoder().encode(configureStudioHtml(await file.text()))
-      : await file.bytes();
-
+async function upload(key: string, body: Uint8Array, contentType: string) {
   await client.send(
     new PutObjectCommand({
       Bucket: STUDIO_BUCKET,
       Key: key,
       Body: body,
       CacheControl: cacheControl(key),
-      ContentType: file.type || 'application/octet-stream',
+      ContentType: contentType,
     }),
   );
 }
 
-console.log(`Uploaded ${files.length} Mastra Studio assets.`);
+const template = await Bun.file(join(studioDirectory, 'index.html')).text();
+const html = configureStudioHtml(template, endpoint, process.env.STUDIO_URL);
+let count = 0;
+for (const directory of [studioDirectory, publicDirectory]) {
+  for (const path of await listFiles(directory)) {
+    const key = relative(directory, path).split('\\').join('/');
+    if (key === 'index.html') continue;
+    const file = Bun.file(path);
+    await upload(key, await file.bytes(), file.type || 'application/octet-stream');
+    count++;
+  }
+}
+await upload('index.html', new TextEncoder().encode(html), 'text/html;charset=utf-8');
+console.log(`Uploaded ${count + 1} Mastra Studio assets.`);
